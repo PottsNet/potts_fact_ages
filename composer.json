@@ -1,0 +1,21 @@
+{
+  "name": "pottsnet/potts-fact-ages",
+  "description": "Calculated ages at dated facts and events in webtrees.",
+  "type": "webtrees-module",
+  "license": "GPL-3.0-or-later",
+  "authors": [
+    {
+      "name": "Jason Potts"
+    }
+  ],
+  "homepage": "https://github.com/PottsNet/potts_fact_ages",
+  "support": {
+    "issues": "https://github.com/PottsNet/potts_fact_ages/issues"
+  },
+  "require": {
+    "php": ">=8.3"
+  },
+  "conflict": {
+    "fisharebest/webtrees": "<2.2 || >=2.3"
+  }
+}
