@@ -38,7 +38,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     use ModuleGlobalTrait;
     use ModuleConfigTrait;
 
-    private const VERSION = '1.0.2';
+    private const VERSION = '1.0.3-beta.3';
     private const LATEST_VERSION_URL = 'https://raw.githubusercontent.com/PottsNet/potts_fact_ages/main/latest-version.txt';
 
     private const PREF_SHOW_PERSONAL = 'show_personal_facts';
@@ -361,7 +361,7 @@ JS;
         return <<<'JS'
 (function(){
     const config = window.pottsFactAgesConfig || {};
-    const version = config.version || '1.0.2';
+    const version = config.version || '1.0.3-beta.2';
     const serverRows = Array.isArray(window.pottsFactAges) ? window.pottsFactAges.slice() : [];
     const rows = serverRows.slice().sort((a, b) => (a.sortKey || 0) - (b.sortKey || 0));
     const serverError = window.pottsFactAgesServerError || null;
@@ -454,7 +454,7 @@ JS;
         Array.from(clone.querySelectorAll('*')).forEach((child) => {
             const text = normalise(child.textContent || '');
 
-            if (/^(note|notes|source|sources|citation|citations|media|album)/.test(text)) {
+            if (/^(note|notes|source|sources|citation|citations|media|album)\b/.test(text)) {
                 child.remove();
             }
         });
@@ -806,6 +806,19 @@ JS;
         }
 
         const targetRect = target.getBoundingClientRect();
+
+        // Potts Modern 1.3+ rebuilds the left fact label into a dedicated
+        // responsive title cell/panel. Prefer that semantic cell when present
+        // so the age label is inserted below the title rather than inside it.
+        const pottsModernCell = target.closest
+            ? target.closest('.potts-responsive-fact-start,[data-potts-fact-type]')
+            : null;
+
+        if (pottsModernCell && visible(pottsModernCell) && !ignored(pottsModernCell) &&
+            inMainFactsZone(pottsModernCell) && textLooksLikeRow(pottsModernCell, row)) {
+            return pottsModernCell;
+        }
+
         const direct = compactTitleContainer(target, row);
 
         if (direct && textLooksLikeRow(direct, row) && inMainFactsZone(direct)) {
@@ -956,7 +969,7 @@ JS;
             return false;
         }
 
-        const titleNodes = Array.from(insertionTarget.querySelectorAll('strong,b,h3,h4,h5,.wt-fact-label,.wt-fact-name,.wt-fact-title,.fact-label,.fact-title,.event-label,.event-title'))
+        const titleNodes = Array.from(insertionTarget.querySelectorAll('strong,b,h3,h4,h5,.wt-fact-label,.wt-fact-name,.wt-fact-title,.fact-label,.fact-title,.event-label,.event-title,.potts-event-title-panel,.potts-event-title-text,.potts-fact-title'))
             .filter((element) => visible(element) && !ignored(element) && !hasExistingAge(element) && textLooksLikeRow(element, row));
         const anchor = titleNodes[0] || null;
         const label = document.createElement('span');
@@ -977,6 +990,11 @@ JS;
         '.fact-title',
         '.event-label',
         '.event-title',
+        '.potts-event-title-panel',
+        '.potts-event-title-text',
+        '.potts-fact-title',
+        '.potts-responsive-fact-start',
+        '[data-potts-fact-type]',
         '[data-fact-label]',
         '[class*="fact"][class*="label"]',
         '[class*="event"][class*="label"]',
@@ -1005,6 +1023,8 @@ JS;
             '#facts',
             '.wt-facts',
             '.wt-fact-list',
+            '.potts-facts-root',
+            '.potts-responsive-facts-table',
             '.wt-tab-content',
             '.tab-pane',
             '.tab-content',
@@ -1048,7 +1068,16 @@ JS;
                     return;
                 }
 
-                const text = textOf(element);
+                const semanticCandidate = element.closest
+                    ? (element.closest('.potts-responsive-fact-start,[data-potts-fact-type]') || element)
+                    : element;
+
+                if (seen.has(semanticCandidate) || !visible(semanticCandidate) || ignored(semanticCandidate) ||
+                    hasExistingAge(semanticCandidate) || !belowMainHeading(semanticCandidate) || !inMainFactsZone(semanticCandidate)) {
+                    return;
+                }
+
+                const text = textOf(semanticCandidate);
 
                 if (!text || text.length > 120 || text.includes('age:')) {
                     return;
@@ -1058,8 +1087,8 @@ JS;
                     return;
                 }
 
-                seen.add(element);
-                candidates.push(element);
+                seen.add(semanticCandidate);
+                candidates.push(semanticCandidate);
             });
         });
 
@@ -1221,15 +1250,41 @@ JS;
         return null;
     };
 
-    const commonNonFactLabels = new Set(['family tree','charts','calendar','reports','clippings cart','search','stories','more charts','books','your book','my pages','theme','language','history','sign out','extra information','descendants','ancestors','name','edit']);
+    const commonNonFactLabels = new Set(['family tree','charts','calendar','reports','clippings cart','search','stories','more charts','books','your book','my pages','theme','language','history','sign out','extra information','descendants','ancestors','name','edit','source','sources','note','notes','media','album']);
+
+    const isSemanticFactTile = (element) => {
+        if (!element || !element.closest) {
+            return false;
+        }
+
+        const tile = element.closest('.potts-responsive-fact-start,[data-potts-fact-type]');
+
+        if (!tile) {
+            return false;
+        }
+
+        // Potts Modern adds these markers only to the left/title cell of a
+        // genuine rendered fact/event row.  This is much stronger evidence
+        // than a generic class containing the word “fact” or “event”.
+        return !!(tile.classList.contains('potts-responsive-fact-start') || tile.hasAttribute('data-potts-fact-type'));
+    };
 
     const isDomCandidateLabel = (text, element) => {
-        if (!text || text.length < 3 || text.length > 80 || text.includes('age:')) {
+        if (!text || text.length < 2 || text.length > 100 || text.includes('age:')) {
             return false;
         }
 
         if (commonNonFactLabels.has(text)) {
             return false;
+        }
+
+        // Potts Modern has already classified this as a genuine fact/event
+        // title tile.  Accept its visible title even when it is a custom event
+        // such as Photo, Family Photo or another user-defined event.  This lets
+        // Fact Ages work for all dated event tiles without maintaining an
+        // ever-growing hard-coded list of labels.
+        if (isSemanticFactTile(element)) {
+            return !/^[_#]/.test(text);
         }
 
         if (/\d{3,4}/.test(text) && !knownLabels.has(text)) {
@@ -1244,12 +1299,9 @@ JS;
             return true;
         }
 
-        const className = String(element.className || '').toLowerCase();
-
-        if (className.includes('fact') || className.includes('event')) {
-            return true;
-        }
-
+        // On themes without semantic fact-tile markers, keep the fallback
+        // conservative so metadata such as _FSFTID/change dates cannot be
+        // mistaken for life events.
         return false;
     };
 
@@ -1319,10 +1371,6 @@ JS;
 
             const label = compact(candidate.text || textOf(candidate.element));
 
-            if (label === 'birth' || label === 'birt') {
-                return;
-            }
-
             const age = displayAge(birth, candidate.parsed);
 
             if (addAge(candidate.element, age, `dom-${index}`)) {
@@ -1336,6 +1384,15 @@ JS;
     const applyFactAges = () => {
         const server = applyServerRows();
 
+        // 1.0.2 deliberately stopped recalculating ages in the browser.  That
+        // exposed a weakness on some individual-page render paths: if the
+        // global head hook cannot resolve the current Individual early enough,
+        // the server payload is empty and there is nothing for the title-tile
+        // matcher to display.  Use a tightly-scoped DOM fallback only for
+        // recognised life-event labels that have a date in the same fact row.
+        // Existing server-inserted labels are skipped by hasExistingAge().
+        const fallback = applyDomFallback();
+
         window.pottsFactAgesStatus = {
             enabled: true,
             version,
@@ -1343,7 +1400,10 @@ JS;
             rows: rows.length,
             candidates: server.candidates.length,
             matched: server.matched,
-            domFallback: false,
+            domFallback: true,
+            fallbackCandidates: fallback.candidates.length,
+            fallbackMatched: fallback.matched,
+            birthSource: fallback.birth ? fallback.birth.source || null : null,
             lastRun: new Date().toISOString(),
             rootCount: pageRoots().length,
             bodyClass: document.body ? document.body.className : '',
@@ -1375,19 +1435,30 @@ JS;
             return;
         }
 
-        // Only react when webtrees adds/removes AJAX-rendered fact content. Attribute
-        // changes from themes and other modules no longer cause repeated whole-page scans.
+        // Potts Modern classifies/rebuilds fact tiles after webtrees has rendered
+        // them.  Watch child changes plus the two semantic class/attribute changes
+        // that affect fact matching, without returning to the expensive broad
+        // attribute observer used by early releases.
         new MutationObserver((mutations) => {
-            if (mutations.some((mutation) => mutation.addedNodes.length || mutation.removedNodes.length)) {
+            if (mutations.some((mutation) =>
+                mutation.type === 'childList' ||
+                mutation.type === 'attributes'
+            )) {
                 schedule();
             }
-        }).observe(document.body, { childList: true, subtree: true });
+        }).observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['class', 'data-potts-fact-type']
+        });
     };
 
     startObserver();
 
-    // One short delayed pass catches tabs that finish rendering just after DOMContentLoaded.
-    window.setTimeout(applyFactAges, 600);
+    // A few bounded delayed passes cover slow AJAX/tab rendering and a theme
+    // enhancement pass without the eight long-running rescans used by older builds.
+    [250, 700, 1500, 3000].forEach((delay) => window.setTimeout(applyFactAges, delay));
 })();
 JS;
     }

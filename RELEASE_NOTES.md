@@ -1,23 +1,16 @@
-# Potts Fact Ages 1.0.2
+# Potts Fact Ages 1.0.3-beta.3
 
-Correctness, localisation and performance update for webtrees 2.2.x.
+Compatibility test build for Potts Modern 1.3+ / 1.4 alpha.
 
 ## Fixed
 
-- Birth title tiles now use the same server-calculated age as the Potts Fact Ages tab, including `0 days` for an exact birth date.
-- Removed the DOM age-calculation fallback that could add ages beside `_FSFTID`, record-change dates or other non-event metadata.
-- Added German translations for approximate-age wording and relevant category labels.
-- Prevented the internal `CLOSE_RELATIVE` identifier from appearing as a user-facing label.
-- The title-tile **Age** label now follows the active webtrees language.
+- Restores age labels on Potts Modern Facts and events title tiles.
+- Adds age labels to custom dated event tiles such as **Photo** and **Family Photo**, not just the built-in event names.
+- Uses Potts Modern's semantic fact markers to recognise genuine event tiles safely instead of maintaining a fixed list of visible event labels.
+- Keeps conservative matching on other themes so metadata such as `_FSFTID`, record-change dates, notes and source material are not treated as life events.
+- Allows the Birth tile to receive the safe fallback age when server rows are unavailable.
+- Keeps server-calculated ages as the preferred source whenever they are available.
 
-## Performance
+## Test
 
-- Calculated age rows are cached for the duration of the page request.
-- The browser observer now watches only for added or removed AJAX content.
-- Attribute-change and click-triggered rescans have been removed.
-- The previous eight delayed rescans have been reduced to one short delayed pass.
-- All displayed ages are now supplied by the server-side calculation rather than recalculated in the browser.
-
-## Upgrade
-
-Upload the `potts_fact_ages` folder to `modules_v4`, replacing version 1.0.1, then clear the webtrees cache. Existing settings are retained.
+Replace the existing `modules_v4/potts_fact_ages` folder with this build, clear the webtrees cache and reload an individual **Facts and events** page using Potts Modern. Check standard events and custom dated events such as Photo.
