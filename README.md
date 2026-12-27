@@ -31,7 +31,7 @@ This module began as part of Jason Potts’ family-history website and is now pu
 
 ## Potts Biography compatibility
 
-Version 1.0.2 retains the 1.0.1 change that excludes `.potts-life-story` from title-tile scanning so Biography's own age wording is not duplicated. The standard Facts and events tab remains supported.
+Version 1.0.3-beta.3 adds direct support for Potts Modern 1.3+ responsive fact title panels while retaining the Biography exclusion. The standard Facts and events tab remains supported. It also recognises any genuine dated Potts Modern fact/event tile, including custom event titles such as Photo and Family Photo, rather than limiting the fallback to a fixed set of event names.
 
 ## Installation
 

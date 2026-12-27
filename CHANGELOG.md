@@ -2,6 +2,20 @@
 
 All notable changes to Potts Fact Ages will be documented in this file.
 
+## 1.0.3-beta.3
+
+### Fixed
+
+- Extends the safe DOM fallback to every genuine dated Potts Modern fact/event title tile, including custom events such as Photo and Family Photo.
+- Uses Potts Modern semantic fact markers (`.potts-responsive-fact-start` and `data-potts-fact-type`) rather than requiring the visible event title to appear in a hard-coded label list.
+- Keeps conservative label matching on themes that do not provide Potts Modern semantic fact markers, preventing metadata such as `_FSFTID` and change dates from being treated as events.
+- Allows Birth to receive an age label from the safe fallback when the server-calculated payload is unavailable.
+- Retains the Potts Modern title-panel placement fix and the 1.0.2 server-calculated ages whenever server rows are available.
+
+### Testing
+
+- Test custom dated facts/events as well as standard events before promoting to a stable release.
+
 ## 1.0.2
 
 ### Fixed
